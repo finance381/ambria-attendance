@@ -303,6 +303,11 @@ export default function ClaimsApproval() {
                       {c.reviewed_at && <span className="text-slate-500 font-normal"> · {formatDateTime(c.reviewed_at, locale)}</span>}
                     </p>
                   )}
+                  {c.status === 'rejected' && c.reject_reason && (
+                    <p className="mt-1.5 pl-3 border-l-2 border-red-300 text-[13px] text-red-700 leading-relaxed">
+                      <span className="font-semibold">{t('claims_rejection_reason')}:</span> <HindiText text={c.reject_reason} />
+                    </p>
+                  )}
                 </div>
 
                 {/* Existing punches that day */}

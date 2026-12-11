@@ -378,6 +378,11 @@ export default function MyClaims() {
                     {t('claims_reviewed_by')} {c.reviewed_by} · {formatDate(c.reviewed_at)}
                   </p>
                 )}
+                {c.status === 'rejected' && c.reject_reason && (
+                  <p className="mt-1.5 pl-2.5 border-l-2 border-red-300 text-xs text-red-700 leading-relaxed">
+                    <span className="font-semibold">{t('claims_rejection_reason')}:</span> {c.reject_reason}
+                  </p>
+                )}
               </div>
             )
           })}
