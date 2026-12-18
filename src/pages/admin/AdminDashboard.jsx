@@ -188,8 +188,8 @@ export default function AdminDashboard() {
           </section>
         </div>
 
-        {/* Right: today at a glance */}
-        <div className="space-y-5 sm:space-y-6 min-w-0">
+        {/* Right: today at a glance (not on phones: the stat cards above already show it) */}
+        <div className="max-sm:hidden space-y-5 sm:space-y-6 min-w-0">
           <section>
             <SectionTitle>Today at a glance</SectionTitle>
             <div className="bg-white rounded-2xl ring-1 ring-gray-200/70 shadow-sm p-4 sm:p-5">
