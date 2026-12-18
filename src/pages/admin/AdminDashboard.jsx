@@ -4,7 +4,7 @@
 // Layout: header (date, live status, refresh) → four stat cards → on wide
 // screens "Needs attention" as a row of three cards, then two columns: the
 // live punch feed on the left (scrolls inside, same height as the right),
-// today's present/absent ring + quick links on the right.
+// today's present/absent ring on the right.
 // Phones: stat cards stay 2 per row with smaller numbers, attention cards
 // stack, the feed and right column run full width one under the other.
 
@@ -188,7 +188,7 @@ export default function AdminDashboard() {
           </section>
         </div>
 
-        {/* Right: today at a glance + shortcuts */}
+        {/* Right: today at a glance */}
         <div className="space-y-5 sm:space-y-6 min-w-0">
           <section>
             <SectionTitle>Today at a glance</SectionTitle>
@@ -204,16 +204,6 @@ export default function AdminDashboard() {
               <p className="text-xs text-gray-500 mt-4 pt-3 border-t border-gray-100">
                 {data.present_today} of {total} permanent staff have punched in today.
               </p>
-            </div>
-          </section>
-
-          <section>
-            <SectionTitle>Shortcuts</SectionTitle>
-            <div className="bg-white rounded-2xl ring-1 ring-gray-200/70 shadow-sm divide-y divide-gray-100 overflow-hidden">
-              <QuickLink label="Daily Attendance" icon="calendar" tile="bg-blue-50 text-blue-600" onClick={function () { navigate('/admin/attendance?tab=daily') }} />
-              <QuickLink label="Monthly Report" icon="chart" tile="bg-violet-50 text-violet-600" onClick={function () { navigate('/admin/attendance?tab=monthly') }} />
-              <QuickLink label="Manage Employees" icon="users" tile="bg-emerald-50 text-emerald-600" onClick={function () { navigate('/admin/people?tab=employees') }} />
-              <QuickLink label="Manage Venues" icon="pin" tile="bg-amber-50 text-amber-600" onClick={function () { navigate('/admin/config?tab=venues') }} />
             </div>
           </section>
         </div>
@@ -274,19 +264,6 @@ function ActionCard({ tone, icon, value, label, sub, onClick }) {
         <span className="block text-xs text-gray-500 mt-1 truncate">{sub}</span>
       </span>
       <DashIcon name="arrow" className="w-4 h-4 text-gray-400 shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:text-gray-700" />
-    </button>
-  )
-}
-
-function QuickLink({ label, icon, tile, onClick }) {
-  return (
-    <button onClick={onClick}
-      className="group w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-gray-50 transition-colors">
-      <span className={'w-9 h-9 rounded-xl inline-flex items-center justify-center shrink-0 ' + tile}>
-        <DashIcon name={icon} className="w-4.5 h-4.5" />
-      </span>
-      <span className="flex-1 text-sm font-medium text-gray-800">{label}</span>
-      <DashIcon name="chevron" className="w-4 h-4 text-gray-400 group-hover:text-gray-700" />
     </button>
   )
 }

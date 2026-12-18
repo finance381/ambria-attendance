@@ -586,7 +586,6 @@ export default function DailyAttendance() {
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-slate-700">
                   <option value="punch_in">Punch In Time</option>
                   <option value="punch_out">Punch Out Time</option>
-                  <option value="status">Status</option>
                   <option value="full_day_override">Full Day Override</option>
                 </select>
               </div>
