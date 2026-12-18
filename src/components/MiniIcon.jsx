@@ -23,7 +23,9 @@ var PATHS = {
   sunset: <><path d="M3 18h18M7 18a5 5 0 0 1 10 0" /><path d="M12 3v5M9.5 5.5L12 8l2.5-2.5M4.9 11.1l1.4 1.4M19.1 11.1l-1.4 1.4" /></>,
   chart: <path d="M5 20V13M12 20V6M19 20v-9" />,
   trend: <><path d="M3 17l6-6 4 4 8-8" /><path d="M15 7h6v6" /></>,
-  flag: <><path d="M5 21V4" /><path d="M5 4h11l-2 4 2 4H5" /></>
+  flag: <><path d="M5 21V4" /><path d="M5 4h11l-2 4 2 4H5" /></>,
+  trash: <><path d="M4 7h16M10 11v6M14 11v6" /><path d="M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12M9 7V4h6v3" /></>,
+  plus: <path d="M12 5v14M5 12h14" />
 }
 
 export default function MiniIcon({ name, className }) {

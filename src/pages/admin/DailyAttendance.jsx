@@ -9,6 +9,7 @@ import { useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { fmtTime } from '../../lib/formatters'
 import DeptPicker from '../../components/DeptPicker'
+import MiniIcon from '../../components/MiniIcon'
 
 var STATUS_COLORS = {
   Present: 'bg-emerald-50 text-emerald-700',
@@ -454,73 +455,91 @@ export default function DailyAttendance() {
         </>
       )}
 
-      {/* DETAIL PANEL */}
+      {/* DETAIL PANEL: summary (status, first in, last out, hours), the
+          day's punches with selfie and place, overrides, and Add Override */}
       {detailTarget && (
         <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-3 sm:p-4" onClick={function () { setDetailTarget(null) }}>
-          <div className="bg-white rounded-xl w-full max-w-lg shadow-xl max-h-[88vh] sm:max-h-[80vh] overflow-y-auto" onClick={function (e) { e.stopPropagation() }}>
-            <div className="px-4 sm:px-5 py-4 border-b border-gray-100 flex items-center justify-between">
-              <div className="min-w-0">
-                <h3 className="text-sm font-bold text-gray-900">{detailTarget.name}</h3>
-                <p className="text-xs text-gray-500">{detailTarget.emp_code} · {detailTarget.department_name} · {date}</p>
+          <div className="bg-white rounded-2xl w-full max-w-lg shadow-2xl max-h-[88vh] sm:max-h-[80vh] overflow-y-auto" onClick={function (e) { e.stopPropagation() }}>
+            <div className="px-4 sm:px-5 pt-4 pb-3 flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="w-10 h-10 rounded-full bg-slate-100 text-slate-700 text-sm font-bold inline-flex items-center justify-center shrink-0">
+                  {initials(detailTarget.name)}
+                </span>
+                <div className="min-w-0">
+                  <h3 className="text-[15px] font-bold text-gray-900 truncate">{detailTarget.name}</h3>
+                  <p className="text-xs text-gray-500 truncate">{detailTarget.emp_code} · {detailTarget.department_name || 'No department'} · {fmtDetailDate(date)}</p>
+                </div>
               </div>
-              <button onClick={function () { setDetailTarget(null) }} className="text-gray-400 hover:text-gray-600 text-lg">✕</button>
+              <button onClick={function () { setDetailTarget(null) }} aria-label="Close"
+                className="w-8 h-8 -mr-1 rounded-lg inline-flex items-center justify-center text-gray-400 hover:text-gray-700 hover:bg-gray-100 shrink-0">
+                <MiniIcon name="x" className="w-4.5 h-4.5" />
+              </button>
             </div>
-            <div className="px-4 sm:px-5 py-4">
-              {/* Status */}
-              <div className="flex items-center justify-between mb-4">
-                <span className={'text-xs font-bold uppercase px-2.5 py-1 rounded-full ' + (STATUS_COLORS[detailTarget.status] || 'bg-gray-100 text-gray-500')}>
+
+            <div className="px-4 sm:px-5 pb-4">
+              {/* Summary */}
+              <div className="flex flex-wrap items-center gap-2 mb-3">
+                <span className={'text-[11px] font-bold uppercase tracking-wide px-2.5 py-1 rounded-full ' + (STATUS_COLORS[detailTarget.status] || 'bg-gray-100 text-gray-500')}>
                   {detailTarget.status}
                 </span>
                 {detailTarget.gps_suspicious && (
-                  <span className="text-xs text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full">⚠️ GPS accuracy low</span>
+                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-700 bg-amber-50 px-2 py-1 rounded-full">
+                    <MiniIcon name="alert" className="w-3.5 h-3.5" />GPS accuracy low
+                  </span>
                 )}
+              </div>
+              <div className="grid grid-cols-3 gap-2 mb-5">
+                <DetailStat label="First In" value={detailTarget.first_in ? fmtTime(detailTarget.first_in) : '—'} />
+                <DetailStat label="Last Out" value={detailTarget.last_out ? fmtTime(detailTarget.last_out) : '—'} />
+                <DetailStat label="Hours" value={fmtHours(dailyHours(detailTarget))} />
               </div>
 
               {/* Punches */}
-              <h4 className="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-2">Punches</h4>
+              <h4 className="text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-2">
+                Punches{detailPunches.length > 0 && !detailPunchLoading ? ' · ' + detailPunches.length : ''}
+              </h4>
               {detailPunchLoading ? (
-                <p className="text-xs text-gray-400 italic mb-4">Loading punches…</p>
+                <p className="text-xs text-gray-400 mb-5">Loading punches…</p>
               ) : detailPunches.length === 0 ? (
-                <p className="text-xs text-gray-400 italic mb-4">No punches recorded</p>
+                <p className="text-xs text-gray-400 mb-5">No punches recorded</p>
               ) : (
-                <div className="space-y-2 mb-4">
+                <div className="space-y-2 mb-5">
                   {detailPunches.map(function (p) {
                     var venueName = p.venues ? p.venues.name : null
                     var locationLabel = venueName || p.location_name || null
+                    var isIn = p.punch_type === 'in'
                     return (
-                      <div key={p.id} className="flex items-center justify-between bg-gray-50 rounded-lg px-3 py-2">
-                        <div className="flex items-center gap-2">
-                          {p.selfie_path && (
-                            <SelfieImg path={p.selfie_path} size="w-9 h-9" rounded="rounded-lg" />
-                          )}
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <span className={'text-[10px] font-bold uppercase px-1.5 py-0.5 rounded ' +
-                                (p.punch_type === 'in' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-600')}>
-                                {p.punch_type}
-                              </span>
-                              <span className="text-xs font-mono text-gray-700">{fmtTime(p.punched_at)}</span>
-                            </div>
-                            {locationLabel && (
-                              <span className={'text-[10px] ' + (venueName ? 'text-emerald-600 font-medium' : 'text-gray-400')}>
-                                📍 {locationLabel}
-                              </span>
-                            )}
+                      <div key={p.id} className="flex items-center gap-3 rounded-xl border border-gray-100 bg-white px-3 py-2.5">
+                        {p.selfie_path ? (
+                          <SelfieImg path={p.selfie_path} size="w-11 h-11" rounded="rounded-xl" />
+                        ) : (
+                          <span className="w-11 h-11 rounded-xl bg-gray-100 text-gray-400 inline-flex items-center justify-center shrink-0">
+                            <MiniIcon name="camera" className="w-4.5 h-4.5" />
+                          </span>
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
+                            <span className={'text-[10px] font-bold px-1.5 py-0.5 rounded ' +
+                              (isIn ? 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200' : 'bg-red-50 text-red-600 ring-1 ring-inset ring-red-200')}>
+                              {isIn ? 'IN' : 'OUT'}
+                            </span>
+                            <span className="text-sm font-semibold text-gray-900 tabular-nums">{fmtTime(p.punched_at)}</span>
+                            {p.is_proxy && <span className="text-[10px] font-medium text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded">Proxy</span>}
                           </div>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          {p.is_proxy && <span className="text-[9px] text-amber-600 bg-amber-50 px-1.5 rounded">proxy</span>}
-                          {p.gps_accuracy_meters && p.gps_accuracy_meters > 100 && (
-                            <span className="text-[9px] text-amber-500">{Math.round(p.gps_accuracy_meters)}m</span>
+                          {locationLabel && (
+                            <p className={'flex items-center gap-1 mt-0.5 text-xs ' + (venueName ? 'text-emerald-700' : 'text-gray-500')}>
+                              <MiniIcon name="pin" className="w-3 h-3 shrink-0" />
+                              <span className="truncate">{locationLabel}</span>
+                              {p.gps_accuracy_meters > 100 && (
+                                <span className="text-amber-600 shrink-0">· ±{Math.round(p.gps_accuracy_meters)}m</span>
+                              )}
+                            </p>
                           )}
-                          <button
-                            onClick={function () { handleDeletePunch(p) }}
-                            className="text-[10px] text-red-500 hover:text-red-700 hover:bg-red-50 px-1.5 py-0.5 rounded"
-                            title="Delete punch"
-                          >
-                            🗑
-                          </button>
                         </div>
+                        <button onClick={function () { handleDeletePunch(p) }} title="Delete punch" aria-label="Delete punch"
+                          className="w-8 h-8 rounded-lg inline-flex items-center justify-center text-gray-400 hover:text-red-600 hover:bg-red-50 shrink-0 transition-colors">
+                          <MiniIcon name="trash" className="w-4 h-4" />
+                        </button>
                       </div>
                     )
                   })}
@@ -530,18 +549,18 @@ export default function DailyAttendance() {
               {/* Overrides */}
               {detailTarget.has_override && (
                 <>
-                  <h4 className="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-2">Overrides</h4>
-                  <div className="space-y-2 mb-4">
+                  <h4 className="text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-2">Overrides</h4>
+                  <div className="space-y-2 mb-5">
                     {Object.keys(detailTarget.overrides).map(function (key) {
                       var items = Array.isArray(detailTarget.overrides[key]) ? detailTarget.overrides[key] : [detailTarget.overrides[key]]
                       return (
-                        <div key={key} className="bg-blue-50 rounded-lg px-3 py-2 space-y-1.5">
-                          <span className="text-[10px] font-bold text-blue-700 uppercase block">{key.replace('_', ' ')}</span>
+                        <div key={key} className="rounded-xl bg-blue-50/70 border border-blue-100 px-3 py-2.5 space-y-1.5">
+                          <span className="text-[10px] font-bold text-blue-700 uppercase tracking-wide block">{key.replace(/_/g, ' ')}</span>
                           {items.map(function (ov, i) {
                             return (
-                              <div key={i} className="flex items-center justify-between gap-2">
-                                <p className="text-[10px] text-blue-600 flex-1">Reason: {ov.reason}</p>
-                                <span className="text-xs font-mono text-blue-800 shrink-0">{ov.value}</span>
+                              <div key={i} className="flex items-start justify-between gap-3">
+                                <p className="text-xs text-blue-900/80 flex-1">{ov.reason}</p>
+                                <span className="text-xs font-semibold text-blue-800 tabular-nums shrink-0">{ov.value}</span>
                               </div>
                             )
                           })}
@@ -562,9 +581,10 @@ export default function DailyAttendance() {
                   setOverrideReason('')
                   setOverrideError('')
                 }}
-                className="w-full py-2 text-sm text-blue-600 bg-blue-50 rounded-lg hover:bg-blue-100 transition-colors font-medium"
+                className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 text-sm font-semibold text-white bg-blue-600 rounded-xl hover:bg-blue-700 transition-colors"
               >
-                + Add Override
+                <MiniIcon name="plus" className="w-4 h-4" />
+                Add Override
               </button>
             </div>
           </div>
@@ -679,6 +699,27 @@ function dailyHours(r) {
     return (new Date(r.last_out) - new Date(r.first_in)) / 3600000
   }
   return 0
+}
+
+// "Vikash Anthwal" -> "VA"
+function initials(name) {
+  return String(name || '').trim().split(/\s+/).slice(0, 2).map(function (w) { return w[0] || '' }).join('').toUpperCase()
+}
+
+// "2026-12-18" -> "18 Dec 2026"
+function fmtDetailDate(d) {
+  var dt = new Date(d + 'T00:00:00')
+  return isNaN(dt) ? d : dt.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+}
+
+// One small figure in the detail panel's summary row
+function DetailStat({ label, value }) {
+  return (
+    <div className="rounded-xl bg-gray-50 px-3 py-2">
+      <p className="text-[10px] font-semibold text-gray-500 uppercase tracking-wide">{label}</p>
+      <p className="text-sm font-semibold text-gray-900 tabular-nums mt-0.5">{value}</p>
+    </div>
+  )
 }
 
 // 7.75 -> "7h 45m", 0 -> "—"
