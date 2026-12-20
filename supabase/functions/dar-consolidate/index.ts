@@ -246,6 +246,14 @@ serve(async (req) => {
     } catch (alertErr) {
       console.error('Failed to send failure alert:', alertErr)
     }
+    try {
+      await supabase.from('dar_run_log').insert({
+        report_date: reportDate,
+        error: `dar_groups failed to load: ${groupsError?.message || 'unknown error'}`
+      })
+    } catch (logErr) {
+      console.error('Failed to write dar_run_log:', logErr)
+    }
     return new Response(
       JSON.stringify({ error: 'dar_groups failed to load', detail: groupsError?.message, date: reportDate }),
       { status: 500, headers: { 'Content-Type': 'application/json' } }
@@ -337,6 +345,7 @@ serve(async (req) => {
   submittedByDate[reportDate] = new Map()
 
   let unknownPhones: string[] = []
+  let fetchFailures: string[] = []
 
   // Fetch all groups concurrently instead of one-at-a-time — sequential fetches
   // across 7+ groups (each with its own network round-trip and pagination delay)
@@ -354,6 +363,7 @@ serve(async (req) => {
         const resp = await fetch(url, { headers: { 'Authorization': `Bearer ${WHAPI_TOKEN}` } })
         if (!resp.ok) {
           console.error(`Whapi ${group.group_name}: HTTP ${resp.status} ${resp.statusText}`)
+          fetchFailures.push(`${group.group_name} (HTTP ${resp.status}, page ${page})`)
           break
         }
         const data = await resp.json()
@@ -423,6 +433,7 @@ serve(async (req) => {
     } catch (err) {
       console.error(`Failed to fetch ${group.group_name}:`, err)
       console.error(`FETCH_FAIL: ${group.group_name}`)
+      fetchFailures.push(group.group_name)
     }
   }
 
@@ -476,6 +487,24 @@ serve(async (req) => {
   }
   const todaySubmittedActive = new Set([...todaySubmitted.keys()].filter(c => allEmpCodes.has(c)))
   const todayMissing = [...allEmpCodes].filter(c => !todaySubmitted.has(c))
+
+  // Durable record of this run — console.log output disappears, and
+  // net._http_response (pg_net's own response log) only retains a few
+  // hours, so without this table any incident older than that is
+  // permanently unrecoverable (see the Nov 22-29 and Dec 18-19 incidents).
+  try {
+    await supabase.from('dar_run_log').insert({
+      report_date: reportDate,
+      total_active: allEmpCodes.size,
+      submitted_count: todaySubmittedActive.size,
+      missing_count: todayMissing.length,
+      persisted_count: actualInserted,
+      unknown_phones: unknownPhones,
+      fetch_failures: fetchFailures
+    })
+  } catch (logErr) {
+    console.error('Failed to write dar_run_log:', logErr)
+  }
 
   function empInfo(code: string): { name: string, dept: string } {
     const e = (allEmps || []).find(x => x.emp_code === code)
