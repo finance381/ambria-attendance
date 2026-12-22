@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../../lib/supabase'
-import { captureProxyPhoto } from '../../lib/camera'
+import { captureProxyPhoto, stopCameraNow } from '../../lib/camera'
 import { getLocation } from '../../lib/gps'
 import { useLanguage } from '../../lib/i18n'
 import { useSpeechSearch } from '../../lib/useSpeechSearch'
@@ -36,6 +36,11 @@ export default function SalariedPunch({ showToast }) {
   }, [showToast])
 
   useEffect(function () { loadDepts() }, [loadDepts])
+
+  // Keep the camera hardware held open while a guard works through a roster
+  // (see captureProxyPhoto's linger below) but release it the moment they
+  // leave this tab, instead of waiting out the linger after it's gone.
+  useEffect(function () { return stopCameraNow }, [])
 
   var loadRoster = useCallback(async function (id) {
     setRosterLoading(true)
@@ -95,7 +100,7 @@ export default function SalariedPunch({ showToast }) {
 
     var photo
     try {
-      photo = await captureProxyPhoto(emp.name + ' · ' + emp.emp_code)
+      photo = await captureProxyPhoto(emp.name + ' · ' + emp.emp_code, 180000)
     } catch (err) {
       if (err.message !== 'Cancelled') showToast('Camera error: ' + err.message)
       setPunchingId(null); setPunchStep('')

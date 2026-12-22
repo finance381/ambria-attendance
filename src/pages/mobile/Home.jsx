@@ -5,6 +5,7 @@ import { useAuth } from '../../lib/useAuth'
 import { useLanguage } from '../../lib/i18n'
 import PunchCapture from '../../components/PunchCapture'
 import InstallPrompt from '../../components/InstallPrompt'
+import IOSPermissionNotice from '../../components/IOSPermissionNotice'
 import MarkTestsBanner from '../../components/MarkTestsBanner'
 import TaskDueBanner from '../../components/TaskDueBanner'
 import PocOverdueBanner from '../../components/PocOverdueBanner'
@@ -73,6 +74,7 @@ export default function Home() {
         {new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
       </p>
       <InstallPrompt />
+      <IOSPermissionNotice />
       <TaskDueBanner />
       <PocOverdueBanner />
       <MarkTestsBanner />

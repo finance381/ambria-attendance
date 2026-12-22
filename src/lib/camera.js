@@ -1,3 +1,5 @@
+import { IS_IOS } from './platform'
+
 var modelsLoaded = false
 var modelLoading = false
 var faceapi = null
@@ -64,10 +66,6 @@ export function preloadFaceModels() {
     setTimeout(start, 2000)
   }
 }
-
-// iPhone/iPad (iPadOS reports itself as a Mac with touch)
-var IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
-  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 
 // How the live camera is shown differs by platform.
 // Android: the <video> itself is the preview, as it was before the iPhone
@@ -181,7 +179,121 @@ function openCamera(constraints) {
   })
 }
 
-export function capturePhoto() {
+// ── Shared camera stream ────────────────────────────────────────────
+// iOS keeps a Home Screen web app's camera grant "warm" for a little while
+// after the stream actually stops (WebKit bug 215884), then requires a fresh
+// system permission prompt. Reusing one MediaStream across captures that
+// happen close together — a retry, or a guard working through a roster —
+// avoids re-triggering that prompt. Opening and fully closing a brand new
+// stream for every single capture (the old behaviour here) made each one
+// count as a new grant on iOS, even seconds apart.
+var sharedStream = null
+var sharedFacingMode = null
+var releaseTimer = null
+var pendingAcquire = null
+// Captures currently holding the shared stream open for active use (their
+// overlay is on screen). The backgrounding handlers below must never stop a
+// stream while this is > 0 — only once every active capture has released it.
+var activeCaptures = 0
+
+function streamIsLive(stream) {
+  if (!stream) return false
+  var tracks = stream.getVideoTracks()
+  // A track can go `muted` (a call/Siri interruption, a camera switch) while
+  // staying `live`; treat that the same as dead so a frozen frame is never
+  // silently handed to a new capture.
+  return tracks.length > 0 && tracks.every(function (t) { return t.readyState === 'live' && !t.muted })
+}
+
+function stopSharedStream() {
+  if (releaseTimer) { clearTimeout(releaseTimer); releaseTimer = null }
+  if (sharedStream) {
+    sharedStream.getTracks().forEach(function (t) { t.stop() })
+    sharedStream = null
+    sharedFacingMode = null
+  }
+}
+
+// Only frees the hardware while nothing is actively using it. A capture in
+// progress (its overlay still open) must keep its stream alive through a
+// background/foreground cycle exactly like before streams were reused here —
+// otherwise backgrounding mid-selfie (a call, the app switcher) would kill the
+// feed out from under an open camera screen, on every platform, not just iOS.
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden && activeCaptures === 0) stopSharedStream()
+  })
+  window.addEventListener('pagehide', function () {
+    if (activeCaptures === 0) stopSharedStream()
+  })
+}
+
+async function acquireSharedStream(constraints, facingMode) {
+  if (releaseTimer) { clearTimeout(releaseTimer); releaseTimer = null }
+  // Two captures can start close together (e.g. a guard tapping a second
+  // roster row before the first photo's camera has finished opening) — wait
+  // for whichever request is already in flight instead of each opening its
+  // own hardware stream and leaving one of them with nothing left to stop it.
+  if (pendingAcquire) {
+    try { await pendingAcquire } catch (e) { /* the caller that started it handles its own failure */ }
+  }
+  if (sharedFacingMode === facingMode && streamIsLive(sharedStream)) {
+    activeCaptures++
+    return sharedStream
+  }
+  if (sharedStream) stopSharedStream()
+  pendingAcquire = openCamera(constraints)
+  var stream
+  try {
+    stream = await pendingAcquire
+  } finally {
+    pendingAcquire = null
+  }
+  sharedStream = stream
+  sharedFacingMode = facingMode
+  activeCaptures++
+  return stream
+}
+
+// lingerMs: how long to keep the hardware on after a capture/cancel before
+// actually stopping it, so the next nearby capture can reuse the same grant.
+function releaseSharedStream(lingerMs) {
+  activeCaptures = Math.max(0, activeCaptures - 1)
+  if (releaseTimer) clearTimeout(releaseTimer)
+  // Even with no linger (non-iOS), a second concurrent capture can still be
+  // relying on this same shared stream — only stop it once nothing else is
+  // using it, exactly like the deferred (linger > 0) path below already does.
+  if (!lingerMs) { if (activeCaptures === 0) stopSharedStream(); return }
+  releaseTimer = setTimeout(function () {
+    if (activeCaptures === 0) stopSharedStream()
+  }, lingerMs)
+}
+
+// A capture whose stream was superseded by a different concurrent capture
+// before it finished (see acquireSharedStream above) no longer owns the
+// current shared stream — stop its own stream directly instead of touching
+// whatever the shared slot now holds.
+function releaseOwnStream(stream, lingerMs) {
+  if (stream === sharedStream) {
+    releaseSharedStream(lingerMs)
+  } else {
+    activeCaptures = Math.max(0, activeCaptures - 1)
+    stream.getTracks().forEach(function (t) { t.stop() })
+  }
+}
+
+// For a screen that calls captureProxyPhoto repeatedly (a guard scanning a
+// roster) — stop the camera the moment that screen is left, instead of
+// waiting out the linger after it's already gone.
+export function stopCameraNow() {
+  stopSharedStream()
+}
+
+export function capturePhoto(lingerMs) {
+  // Android and desktop already persisted this grant before any of this
+  // existed — only iOS needs the camera kept warm between captures, so
+  // everywhere else gets the exact old behaviour (stop immediately).
+  var linger = IS_IOS ? (typeof lingerMs === 'number' ? lingerMs : 90000) : 0
   return new Promise(function (resolve, reject) {
     var video = createHiddenVideo(true)
     var preview = startCanvasPreview(video, true)
@@ -243,9 +355,7 @@ export function capturePhoto() {
       if (faceDetectInterval) clearInterval(faceDetectInterval)
       if (fallbackTimer) clearTimeout(fallbackTimer)
       if (stallTimer) clearInterval(stallTimer)
-      if (stream) {
-        stream.getTracks().forEach(function (t) { t.stop() })
-      }
+      if (stream) { releaseOwnStream(stream, linger); stream = null }
       video.srcObject = null
       preview.stop()
       if (video.parentNode) video.parentNode.removeChild(video)
@@ -546,10 +656,10 @@ export function capturePhoto() {
     // The detector warm-up runs while the camera hardware starts (the
     // "Opening camera" spinner is up anyway); the preview appears after both
     Promise.all([
-      openCamera({
+      acquireSharedStream({
         video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
         audio: false
-      }),
+      }, 'user'),
       warmUpDetector()
     ]).then(function (res) {
       var s = res[0]
@@ -648,7 +758,8 @@ export function capturePhoto() {
   })
 }
 
-export function captureProxyPhoto(labelText) {
+export function captureProxyPhoto(labelText, lingerMs) {
+  var linger = IS_IOS ? (typeof lingerMs === 'number' ? lingerMs : 90000) : 0
   return new Promise(function (resolve, reject) {
     var video = createHiddenVideo(false)
     var preview = startCanvasPreview(video, false)
@@ -681,17 +792,17 @@ export function captureProxyPhoto(labelText) {
 
     function cleanup() {
       if (autoCloseTimer) clearTimeout(autoCloseTimer)
-      if (stream) { stream.getTracks().forEach(function (t) { t.stop() }) }
+      if (stream) { releaseOwnStream(stream, linger); stream = null }
       video.srcObject = null
       preview.stop()
       if (video.parentNode) video.parentNode.removeChild(video)
       if (overlay.parentNode) overlay.parentNode.removeChild(overlay)
     }
 
-    openCamera({
+    acquireSharedStream({
       video: { facingMode: { ideal: 'environment' }, width: { ideal: 640 }, height: { ideal: 480 } },
       audio: false
-    }).then(function (s) {
+    }, 'environment').then(function (s) {
       stream = s
       document.body.appendChild(video)
       if (preview.canvas) document.body.appendChild(preview.canvas)

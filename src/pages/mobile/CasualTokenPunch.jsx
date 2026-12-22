@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { supabase } from '../../lib/supabase'
-import { captureProxyPhoto } from '../../lib/camera'
+import { captureProxyPhoto, stopCameraNow } from '../../lib/camera'
 import { getLocation } from '../../lib/gps'
 import { useLanguage } from '../../lib/i18n'
 import MiniIcon from '../../components/MiniIcon'
@@ -95,6 +95,11 @@ export default function CasualTokenPunch({ showToast }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  // Keep the camera hardware held open while a guard works through add/out/
+  // transfer captures (see captureProxyPhoto's linger below) but release it
+  // the moment they leave this tab, instead of waiting out the linger.
+  useEffect(function () { return stopCameraNow }, [])
+
   // Incoming is scoped to whichever venue is currently selected (GPS-resolved
   // or manually picked) — re-fetch whenever that changes, and clear it
   // outright when no venue is known rather than leaving a stale list on screen.
@@ -137,7 +142,7 @@ export default function CasualTokenPunch({ showToast }) {
     try {
       var photo
       try {
-        photo = await captureProxyPhoto(name.trim() || ('#' + tok))
+        photo = await captureProxyPhoto(name.trim() || ('#' + tok), 180000)
       } catch (err) {
         if (err.message !== 'Cancelled') showToast(t('team_ct_camera_error', { msg: err.message }))
         return
@@ -190,7 +195,7 @@ export default function CasualTokenPunch({ showToast }) {
     try {
       var photo
       try {
-        photo = await captureProxyPhoto(entry.name || ('#' + entry.token))
+        photo = await captureProxyPhoto(entry.name || ('#' + entry.token), 180000)
       } catch (err) {
         if (err.message !== 'Cancelled') showToast(t('team_ct_camera_error', { msg: err.message }))
         return
@@ -287,7 +292,7 @@ export default function CasualTokenPunch({ showToast }) {
     try {
       var photo
       try {
-        photo = await captureProxyPhoto(entry.name || ('#' + entry.token))
+        photo = await captureProxyPhoto(entry.name || ('#' + entry.token), 180000)
       } catch (err) {
         if (err.message !== 'Cancelled') showToast(t('team_ct_camera_error', { msg: err.message }))
         return

@@ -290,6 +290,13 @@ var translations = {
     install_ios_safari: 'Safari',
     install_ios_other_end: 'to install. Tap the share icon, then "Add to Home Screen".',
 
+    // ── iOS camera/location permission notice ────────
+    ios_perm_title: 'iPhone will ask for Camera & Location often',
+    ios_perm_desc: "This is an Apple limitation for apps added to the Home Screen, not a bug in this app — just tap Allow each time.",
+    ios_perm_tip: 'Tip: to stop the location prompt, go to Settings → Privacy & Security → Location Services → Safari Websites, and set it to "While Using the App".',
+    ios_perm_dismiss: 'Got it',
+    camera_denied_ios_tip: 'If iPhone keeps blocking the camera, check Settings → Apps → Safari → Camera is set to Allow.',
+
     // ── DAR Writer ──────────────────────────
     dar_title: 'Daily Activity Report',
     dar_date: 'DAR Date',
@@ -707,6 +714,13 @@ var translations = {
     install_ios_other: 'इस पेज को',
     install_ios_safari: 'Safari',
     install_ios_other_end: 'में खोलें। शेयर आइकन दबाएं, फिर "Add to Home Screen" चुनें।',
+
+    // ── iOS कैमरा/लोकेशन अनुमति सूचना ────────
+    ios_perm_title: 'iPhone बार-बार कैमरा और लोकेशन की अनुमति मांगेगा',
+    ios_perm_desc: 'यह होम स्क्रीन पर जोड़े गए ऐप के लिए Apple की सीमा है, इस ऐप की गलती नहीं — बस हर बार Allow दबाएं।',
+    ios_perm_tip: 'टिप: लोकेशन की बार-बार अनुमति रोकने के लिए, Settings → Privacy & Security → Location Services → Safari Websites में जाएं और इसे "While Using the App" पर सेट करें।',
+    ios_perm_dismiss: 'समझ गया',
+    camera_denied_ios_tip: 'अगर iPhone कैमरा बार-बार ब्लॉक कर रहा है, तो Settings → Apps → Safari → Camera को Allow पर सेट करें।',
 
     dar_title: 'दैनिक गतिविधि रिपोर्ट',
     dar_date: 'DAR तारीख',

@@ -7,6 +7,7 @@ import { useLanguage } from '../lib/i18n'
 import MiniIcon from './MiniIcon'
 import { queuePunch, registerBackgroundSync } from '../lib/offlineQueue'
 import { syncOfflinePunches, refreshPending } from '../lib/offlineSync'
+import { IS_IOS, IS_STANDALONE } from '../lib/platform'
 
 // Network steps get a time limit. On a weak signal an upload or the punch
 // call could hang with no error, leaving the "Recording punch" spinner up
@@ -74,7 +75,11 @@ export default function PunchCapture({ punchType, onComplete, onCancel }) {
         if (onCancel) onCancel()
         return
       }
-      setError('Camera error: ' + err.message)
+      var msg = 'Camera error: ' + err.message
+      if (IS_IOS && IS_STANDALONE && /denied/i.test(err.message)) {
+        msg += ' — ' + t('camera_denied_ios_tip')
+      }
+      setError(msg)
       setStep('error')
       return
     }
