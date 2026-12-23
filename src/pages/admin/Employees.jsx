@@ -605,8 +605,8 @@ export default function Employees() {
 
       {/* ADD / EDIT MODAL */}
       {showAdd && (
-        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4" onClick={closeForm}>
-          <div className="bg-white rounded-xl w-full max-w-md shadow-xl" onClick={function (e) { e.stopPropagation() }}>
+        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4 overflow-y-auto" onClick={closeForm}>
+          <div className="bg-white rounded-xl w-full max-w-md shadow-xl my-8 max-h-[85vh] overflow-y-auto" onClick={function (e) { e.stopPropagation() }}>
             <div className="px-5 py-4 border-b border-gray-100">
               <h3 className="text-sm font-bold text-gray-900">{editId ? 'Edit Employee' : 'Add Employee'}</h3>
             </div>
