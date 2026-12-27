@@ -1,0 +1,27 @@
+project_id = "wfahexidhokjrnlqaaha"
+
+# These functions authenticate callers with their own custom secret
+# (SRK_AUTH, checked in each function's own code) or, for dar-webhook,
+# have no caller auth at all because WHAPI's webhook can't send a Supabase
+# JWT. None of them are ever called by this app's own logged-in users via
+# supabase-js, so Supabase's platform-level JWT check must stay off for
+# them — otherwise every caller (including the pg_cron jobs that invoke
+# dar-consolidate / dar-biweekly-report daily) gets rejected with 401
+# before the function's own code ever runs. This was previously set via
+# the dashboard only, with nothing in the repo to make it durable, and a
+# plain `supabase functions deploy` silently reset it back to the default
+# (on) on 2026-12-27, breaking every caller.
+[functions.dar-consolidate]
+verify_jwt = false
+
+[functions.dar-biweekly-report]
+verify_jwt = false
+
+[functions.send-corrected-dar-report]
+verify_jwt = false
+
+[functions.send-notification]
+verify_jwt = false
+
+[functions.dar-webhook]
+verify_jwt = false
