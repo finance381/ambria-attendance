@@ -346,6 +346,40 @@ serve(async (req) => {
 
   let unknownPhones: string[] = []
   let fetchFailures: string[] = []
+  let lidMisses: string[] = []
+
+  // WhatsApp's @lid ("linked ID") senders: Whapi auto-replaces @lid with the
+  // real phone number in the message payload once it has resolved the link,
+  // but that resolution isn't instant or guaranteed (per Whapi's own docs).
+  // Before this fallback existed, an unresolved @lid with no participant
+  // field was silently dropped (console.log only) — invisible in dar_run_log
+  // and indistinguishable from a genuinely missing DAR, which is exactly
+  // what caused the mass false "missing" report on 2026-12-25 (39/45 marked
+  // missing while fetch_failures/unknown_phones were both empty — the
+  // senders were never counted at all, good or bad). Resolving explicitly
+  // via Whapi's lookup endpoint instead of giving up closes that gap.
+  const lidCache = new Map<string, string | null>()
+  async function resolveLid(rawLid: string): Promise<string | null> {
+    if (lidCache.has(rawLid)) return lidCache.get(rawLid)!
+    try {
+      const resp = await fetch(`https://gate.whapi.cloud/contacts/ids/${encodeURIComponent(rawLid)}`, {
+        headers: { 'Authorization': `Bearer ${WHAPI_TOKEN}`, 'Accept': 'application/json' }
+      })
+      if (!resp.ok) {
+        lidCache.set(rawLid, null)
+        return null
+      }
+      const data = await resp.json()
+      const id = typeof data?.id === 'string' ? data.id : null
+      const phone = id ? id.replace(/@.*$/, '').replace(/^\+/, '') : null
+      lidCache.set(rawLid, phone)
+      return phone
+    } catch (err) {
+      console.error(`LID resolve failed for ${rawLid}:`, err)
+      lidCache.set(rawLid, null)
+      return null
+    }
+  }
 
   // Fetch all groups concurrently instead of one-at-a-time — sequential fetches
   // across 7+ groups (each with its own network round-trip and pagination delay)
@@ -390,12 +424,17 @@ serve(async (req) => {
         let from = rawFrom.replace(/@.*$/, '').replace(/^\+/, '')
         if (!from) continue
 
-        // LIDs are not phone numbers — try participant field as fallback
+        // LIDs are not phone numbers — try participant field as fallback,
+        // then fall back to Whapi's explicit LID→phone lookup
         if (isLid) {
           const participant = (msg.participant || '').replace(/@.*$/, '').replace(/^\+/, '')
           from = participant || ''
           if (!from) {
+            from = (await resolveLid(rawFrom)) || ''
+          }
+          if (!from) {
             console.log(`LID miss: ${rawFrom} text="${text.slice(0, 50)}"`)
+            if (!lidMisses.includes(rawFrom)) lidMisses.push(rawFrom)
             continue
           }
         }
@@ -500,7 +539,8 @@ serve(async (req) => {
       missing_count: todayMissing.length,
       persisted_count: actualInserted,
       unknown_phones: unknownPhones,
-      fetch_failures: fetchFailures
+      fetch_failures: fetchFailures,
+      lid_misses: lidMisses
     })
   } catch (logErr) {
     console.error('Failed to write dar_run_log:', logErr)
